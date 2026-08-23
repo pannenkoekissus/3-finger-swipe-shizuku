@@ -49,33 +49,8 @@ class GeteventService : Service() {
 
     override fun onBind(intent: Intent?): IBinder? = null
 
-    override fun onCreate() {
-        super.onCreate()
-        vibrator = if (Build.VERSION.SDK_INT >= 31) {
-            (getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as VibratorManager).defaultVibrator
-        } else {
-            @Suppress("DEPRECATION")
-            getSystemService(Context.VIBRATOR_SERVICE) as Vibrator
-        }
-        thresholdPx = displayHeight() * 0.12f
-        startForegroundWithNotification()
-        startReading()
-        isRunning = true
-    }
-
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         return START_STICKY
-    }
-
-    override fun onDestroy() {
-        running = false
-        try {
-            remoteProcess?.destroy()
-        } catch (e: Exception) {
-            Log.w(TAG, "destroy failed", e)
-        }
-        isRunning = false
-        super.onDestroy()
     }
 
     private fun displayHeight(): Int {
@@ -108,6 +83,46 @@ class GeteventService : Service() {
     private fun shizukuService(): IShizukuService =
         IShizukuService.Stub.asInterface(ShizukuBinderWrapper(Shizuku.getBinder()!!))
 
+    private val binderReceivedListener =
+        Shizuku.OnBinderReceivedListener { mainHandler.post { tryStartReading() } }
+
+    private fun tryStartReading() {
+        synchronized(this) {
+            if (!running && Shizuku.pingBinder() &&
+                Shizuku.checkSelfPermission() == android.content.pm.PackageManager.PERMISSION_GRANTED
+            ) {
+                startReading()
+            }
+        }
+    }
+
+    override fun onCreate() {
+        super.onCreate()
+        vibrator = if (Build.VERSION.SDK_INT >= 31) {
+            (getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as VibratorManager).defaultVibrator
+        } else {
+            @Suppress("DEPRECATION")
+            getSystemService(Context.VIBRATOR_SERVICE) as Vibrator
+        }
+        thresholdPx = displayHeight() * 0.12f
+        startForegroundWithNotification()
+        Shizuku.addBinderReceivedListenerSticky(binderReceivedListener)
+        tryStartReading()
+        isRunning = true
+    }
+
+    override fun onDestroy() {
+        running = false
+        Shizuku.removeBinderReceivedListener(binderReceivedListener)
+        try {
+            remoteProcess?.destroy()
+        } catch (e: Exception) {
+            Log.w(TAG, "destroy failed", e)
+        }
+        isRunning = false
+        super.onDestroy()
+    }
+
     private fun startReading() {
         running = true
         readerThread = Thread({
@@ -129,7 +144,8 @@ class GeteventService : Service() {
                 Log.e(TAG, "getevent stream failed", e)
                 mainHandler.post { toast("Shizuku stream failed: ${e.message}") }
             } finally {
-                stopSelf()
+                running = false
+                mainHandler.postDelayed({ tryStartReading() }, RETRY_DELAY_MS)
             }
         }, "getevent-reader").apply { start() }
     }
@@ -205,6 +221,7 @@ class GeteventService : Service() {
         private const val NOTIFICATION_ID = 1
         private const val FINGER_COUNT = 3
         private const val COOLDOWN_MS = 800L
+        private const val RETRY_DELAY_MS = 5000L
         private const val KEYCODE_SCREENSHOT = 120
         private val WHITESPACE = Regex("\\s+")
 
