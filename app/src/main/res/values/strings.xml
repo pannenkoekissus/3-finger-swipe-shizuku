@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Swipe3 Shizuku</string>
+    <string name="status_shizuku_missing">Shizuku is not running.\nOpen the Shizuku app and start it (Wireless debugging), then come back.</string>
+    <string name="status_need_permission">Shizuku is running.\nTap Start to grant permission.</string>
+    <string name="status_running">Listening for 3-finger swipes…</string>
+    <string name="status_ready">Ready. Tap Start.</string>
+    <string name="start">Start</string>
+    <string name="stop">Stop</string>
+</resources>
