@@ -1,11 +1,8 @@
 package com.galaxy.swipe3shizuku
 
-import android.Manifest
 import android.app.Activity
-import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.os.Build
 import android.os.Bundle
 import android.widget.Button
 import android.widget.TextView
@@ -61,27 +58,8 @@ class MainActivity : Activity() {
             Shizuku.requestPermission(0)
             return
         }
-        if (Build.VERSION.SDK_INT >= 33 &&
-            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) !=
-            PackageManager.PERMISSION_GRANTED
-        ) {
-            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
-            return
-        }
         startForegroundService(Intent(this, GeteventService::class.java))
         updateUi()
-    }
-
-    override fun onRequestPermissionsResult(
-        requestCode: Int,
-        permissions: Array<out String>,
-        grantResults: IntArray
-    ) {
-        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        if (requestCode == 1 && grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) {
-            startForegroundService(Intent(this, GeteventService::class.java))
-            updateUi()
-        }
     }
 
     private fun updateUi() {
